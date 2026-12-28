@@ -3,8 +3,12 @@ use sdl2::event::Event;
 use sdl2::keyboard::Keycode;
 use sdl2::pixels::Color;
 use sdl2::rect::Rect;
+use std::thread;
+use std::time::{Duration, Instant};
 
 const START: usize = 0x200;
+const FPS: u64 = 60;
+const CYCLES_PER_FRAME: usize = 10;
 
 struct Cpu {
     memory: [u8; 4096],
@@ -64,6 +68,7 @@ impl Cpu {
             (0x1, _, _, _) => {
                 self.pc = nnn;
             }
+            (0x3, _, _, _) => {}
             (0x6, _, _, _) => {
                 self.v[x] = nn;
             }
@@ -102,20 +107,6 @@ impl Cpu {
             _ => panic!("unknown opcode : {:#06x}", opcode),
         }
     }
-    fn print_display(&self) {
-        for row in 0..32 {
-            let line: String = (0..64)
-                .map(|col| {
-                    if self.display[row * 64 + col] {
-                        '#'
-                    } else {
-                        '.'
-                    }
-                })
-                .collect();
-            println!("{line}");
-        }
-    }
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -138,8 +129,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     cpu.load_rom(&arg.to_string())?;
 
     let mut rect = Rect::new(0, 0, 10, 10);
+    let frame_duration = Duration::from_micros(1_000_000 / FPS);
 
     'running: loop {
+        let frame_start = Instant::now();
+
         for event in event_pump.poll_iter() {
             match event {
                 Event::Quit { .. }
@@ -150,14 +144,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 _ => {}
             }
         }
-        let opcode = cpu.fetch();
-        cpu.execute(opcode);
+
+        // Run a fixed number of CHIP-8 CPU cycles per frame to control emulation speed.
+        for _ in 0..CYCLES_PER_FRAME {
+            let opcode = cpu.fetch();
+            cpu.execute(opcode);
+        }
 
         canvas.set_draw_color(Color::RGB(0, 0, 0));
         canvas.clear();
         canvas.set_draw_color(Color::RGB(0, 255, 0));
 
-        // Render CHIP-8 display
+        // Render CHIP-8 display once per frame.
         for (i, &pixel) in cpu.display.iter().enumerate() {
             if pixel {
                 let x = (i % 64) as i32;
@@ -172,6 +170,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         canvas.present();
+
+        // Cap the loop to ~60 FPS to avoid running at hundreds of FPS.
+        let elapsed = frame_start.elapsed();
+        if elapsed < frame_duration {
+            thread::sleep(frame_duration - elapsed);
+        }
     }
     Ok(())
 }
