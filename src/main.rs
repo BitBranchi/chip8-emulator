@@ -18,6 +18,7 @@ struct Cpu {
     stack: [u16; 16],
     sp: usize, // stack pointer
     display: [bool; 64 * 32],
+    delay_timer: u8,
 }
 
 impl Cpu {
@@ -30,6 +31,7 @@ impl Cpu {
             stack: [0; 16],
             sp: 0,
             display: [false; 64 * 32],
+            delay_timer: 0,
         }
     }
 
@@ -50,6 +52,12 @@ impl Cpu {
         Ok(())
     }
 
+    fn tick_timers(&mut self) {
+        if self.delay_timer > 0 {
+            self.delay_timer -= 1;
+        }
+    }
+
     fn execute(&mut self, opcode: u16) {
         let nibbles = (
             (opcode & 0xF000) >> 12,
@@ -58,6 +66,7 @@ impl Cpu {
             (opcode & 0x000F),
         );
         let x = ((opcode & 0x0F00) >> 8) as usize;
+        let y = ((opcode & 0x00F0) >> 4) as usize;
         let nn = (opcode & 0x00FF) as u8;
         let nnn = opcode & 0x0FFF;
 
@@ -65,18 +74,92 @@ impl Cpu {
             (0x0, 0x0, 0xE, 0x0) => {
                 self.display.fill(false);
             }
+            (0x0, 0x0, 0xE, 0xE) => {
+                self.sp -= 1;
+                self.pc = self.stack[self.sp];
+            }
             (0x1, _, _, _) => {
                 self.pc = nnn;
             }
-            (0x3, _, _, _) => {}
+            (0x2, _, _, _) => {
+                self.stack[self.sp] = self.pc;
+                self.sp += 1;
+                self.pc = nnn;
+            }
+            (0x3, _, _, _) => {
+                if self.v[x] == nn {
+                    self.pc += 2;
+                }
+            }
+            (0x4, _, _, _) => {
+                if self.v[x] != nn {
+                    self.pc += 2;
+                }
+            }
+            (0x5, _, _, _) => {
+                if self.v[x] == self.v[y] {
+                    self.pc += 2;
+                }
+            }
             (0x6, _, _, _) => {
                 self.v[x] = nn;
             }
             (0x7, _, _, _) => {
                 self.v[x] = self.v[x].wrapping_add(nn);
             }
+            (0x8, _, _, 0x0) => {
+                self.v[x] = self.v[y];
+            }
+            (0x8, _, _, 0x1) => {
+                self.v[x] |= self.v[y];
+                self.v[0xF] = 0;
+            }
+            (0x8, _, _, 0x2) => {
+                self.v[x] &= self.v[y];
+                self.v[0xF] = 0;
+            }
+            (0x8, _, _, 0x3) => {
+                self.v[x] ^= self.v[y];
+                self.v[0xF] = 0;
+            }
+            (0x8, _, _, 0x4) => {
+                let (sum, carry) = self.v[x].overflowing_add(self.v[y]);
+                self.v[x] = sum;
+                self.v[0xF] = if carry { 1 } else { 0 };
+            }
+            (0x8, _, _, 0x5) => {
+                let (diff, borrowed) = self.v[x].overflowing_sub(self.v[y]);
+                self.v[x] = diff;
+                self.v[0xF] = if borrowed { 0 } else { 1 };
+            }
+            (0x8, _, _, 0x6) => {
+                self.v[x] = self.v[y];
+                let shifted_out = self.v[x] & 1;
+                self.v[x] >>= 1;
+                self.v[0xF] = shifted_out;
+            }
+            (0x8, _, _, 0x7) => {
+                let (diff, borrowed) = self.v[y].overflowing_sub(self.v[x]);
+                self.v[x] = diff;
+                self.v[0xF] = if borrowed { 0 } else { 1 };
+            }
+            (0x8, _, _, 0xE) => {
+                self.v[x] = self.v[y];
+                let shifted_out = (self.v[x] & 0x80) >> 7;
+                self.v[x] <<= 1;
+                self.v[0xF] = shifted_out;
+            }
+            (0x9, _, _, _) => {
+                if self.v[x] != self.v[y] {
+                    self.pc += 2;
+                }
+            }
             (0xA, _, _, _) => {
                 self.i = nnn;
+            }
+            (0xC, _, _, _) => {
+                let byte: u8 = rand::random();
+                self.v[x] = byte & nn;
             }
             (0xD, _, _, _) => {
                 let y = ((opcode & 0x00F0) >> 4) as usize;
@@ -103,6 +186,41 @@ impl Cpu {
                         }
                     }
                 }
+            }
+            (0xF, _, 0x0, 0x7) => {
+                self.v[x] = self.delay_timer;
+            }
+            (0xF, _, 0x1, 0xE) => {
+                self.i += self.v[x] as u16;
+            }
+            (0xF, _, 0x1, 0x5) => {
+                self.delay_timer = self.v[x];
+            }
+            (0xF, _, 0x2, 0x9) => {
+                let digit = (self.v[x] & 0x0F) as u16;
+                self.i = digit * 5;
+            }
+            (0xF, _, 0x3, 0x3) => {
+                let val = self.v[x];
+                let i = self.i as usize;
+
+                self.memory[i] = val / 100;
+                self.memory[i + 1] = (val / 10) % 10;
+                self.memory[i + 2] = val % 10;
+            }
+            (0xF, _, 0x5, 0x5) => {
+                let i = self.i as usize;
+                for reg in 0..=x {
+                    self.memory[i + reg] = self.v[reg];
+                }
+                self.i += (x as u16) + 1;
+            }
+            (0xF, _, 0x6, 0x5) => {
+                let i = self.i as usize;
+                for reg in 0..=x {
+                    self.v[reg] = self.memory[i + reg];
+                }
+                self.i += (x as u16) + 1;
             }
             _ => panic!("unknown opcode : {:#06x}", opcode),
         }
@@ -150,6 +268,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let opcode = cpu.fetch();
             cpu.execute(opcode);
         }
+        cpu.tick_timers();
 
         canvas.set_draw_color(Color::RGB(0, 0, 0));
         canvas.clear();
