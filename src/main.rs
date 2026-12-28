@@ -10,6 +10,7 @@ const START: usize = 0x200;
 const FPS: u64 = 60;
 const CYCLES_PER_FRAME: usize = 10;
 
+/// Font set for emulator ranged from 0-F.
 const FONTSET: [u8; 80] = [
     0xF0, 0x90, 0x90, 0x90, 0xF0, // 0
     0x20, 0x60, 0x20, 0x20, 0x70, // 1
@@ -29,6 +30,27 @@ const FONTSET: [u8; 80] = [
     0xF0, 0x80, 0xF0, 0x80, 0x80, // F
 ];
 
+use sdl2::keyboard::Scancode;
+const KEY_MAP: [Scancode; 16] = [
+    Scancode::X,    // 0x0
+    Scancode::Num1, // 0x1
+    Scancode::Num2, // 0x2
+    Scancode::Num3, // 0x3
+    Scancode::Q,    // 0x4
+    Scancode::W,    // 0x5
+    Scancode::E,    // 0x6
+    Scancode::A,    // 0x7
+    Scancode::S,    // 0x8
+    Scancode::D,    // 0x9
+    Scancode::Z,    // 0xA
+    Scancode::C,    // 0xB
+    Scancode::Num4, // 0xC
+    Scancode::R,    // 0xD
+    Scancode::F,    // 0xE
+    Scancode::V,    // 0xF
+];
+
+/// Emulator CPU
 struct Cpu {
     memory: [u8; 4096],
     v: [u8; 16], // registers V0..VF
@@ -38,6 +60,9 @@ struct Cpu {
     sp: usize, // stack pointer
     display: [bool; 64 * 32],
     delay_timer: u8,
+    sound_timer: u8,
+    keypad: [bool; 16],
+    key_mem: Option<u8>,
 }
 
 impl Cpu {
@@ -51,6 +76,9 @@ impl Cpu {
             sp: 0,
             display: [false; 64 * 32],
             delay_timer: 0,
+            sound_timer: 0,
+            keypad: [false; 16],
+            key_mem: None,
         }
     }
 
@@ -75,6 +103,9 @@ impl Cpu {
         if self.delay_timer > 0 {
             self.delay_timer -= 1;
         }
+        if self.sound_timer > 0 {
+            self.sound_timer -= 1;
+        }
     }
 
     fn execute(&mut self, opcode: u16) {
@@ -97,6 +128,7 @@ impl Cpu {
                 self.sp -= 1;
                 self.pc = self.stack[self.sp];
             }
+            (0x0, _, _, _) => {}
             (0x1, _, _, _) => {
                 self.pc = nnn;
             }
@@ -176,6 +208,9 @@ impl Cpu {
             (0xA, _, _, _) => {
                 self.i = nnn;
             }
+            (0xB, _, _, _) => {
+                self.pc = nnn + self.v[0x0] as u16;
+            }
             (0xC, _, _, _) => {
                 let byte: u8 = rand::random();
                 self.v[x] = byte & nn;
@@ -205,14 +240,48 @@ impl Cpu {
                     }
                 }
             }
+            (0xE, _, 0x9, 0xE) => {
+                let key = self.v[x] & 0x0F;
+                if self.keypad[key as usize] {
+                    self.pc += 2;
+                }
+            }
+            (0xE, _, 0xA, 0x1) => {
+                let key = self.v[x] & 0x0F;
+                if !self.keypad[key as usize] {
+                    self.pc += 2;
+                }
+            }
             (0xF, _, 0x0, 0x7) => {
                 self.v[x] = self.delay_timer;
             }
+            (0xF, _, 0x0, 0xA) => match self.key_mem {
+                Some(k) => {
+                    if self.keypad[k as usize] {
+                        self.pc -= 2;
+                    } else {
+                        self.v[x] = k;
+                        self.key_mem = None;
+                    }
+                }
+                None => {
+                    for i in 0..16 {
+                        if self.keypad[i] {
+                            self.key_mem = Some(i as u8);
+                            break;
+                        }
+                    }
+                    self.pc -= 2;
+                }
+            },
             (0xF, _, 0x1, 0xE) => {
                 self.i += self.v[x] as u16;
             }
             (0xF, _, 0x1, 0x5) => {
                 self.delay_timer = self.v[x];
+            }
+            (0xF, _, 0x1, 0x8) => {
+                self.sound_timer = self.v[x];
             }
             (0xF, _, 0x2, 0x9) => {
                 let digit = (self.v[x] & 0x0F) as u16;
@@ -280,6 +349,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 } => break 'running,
                 _ => {}
             }
+        }
+
+        for i in 0..16 {
+            let is_pressed = event_pump.keyboard_state().is_scancode_pressed(KEY_MAP[i]);
+            cpu.keypad[i] = is_pressed;
         }
 
         // Run a fixed number of CHIP-8 CPU cycles per frame to control emulation speed.
