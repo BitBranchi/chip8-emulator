@@ -18,11 +18,12 @@ It's an early version: it can already run simple ROMs such as the CHIP-8 logo te
 - [x] Delay timer
 - [x] Built-in font
 - [x] Cycle/frame timing
+- [x] Remaining opcodes (subroutines, conditionals, arithmetic, etc.)
+- [x] Sound timer
+- [x] Keyboard input
 
-**Planned**
-- [ ] Remaining opcodes (subroutines, conditionals, arithmetic, etc.)
-- [ ] Keyboard input
-- [ ] Sound timer
+**Not Implemented**
+- [ ] SUPER-CHIP and XO-CHIP opcodes
 
 Unknown opcodes currently cause a panic that prints the opcode, which makes it easy to see what to implement next.
 
