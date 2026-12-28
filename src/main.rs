@@ -96,7 +96,7 @@ impl Cpu {
                     self.pc += 2;
                 }
             }
-            (0x5, _, _, _) => {
+            (0x5, _, _, 0x0) => {
                 if self.v[x] == self.v[y] {
                     self.pc += 2;
                 }
@@ -149,7 +149,7 @@ impl Cpu {
                 self.v[x] <<= 1;
                 self.v[0xF] = shifted_out;
             }
-            (0x9, _, _, _) => {
+            (0x9, _, _, 0x0) => {
                 if self.v[x] != self.v[y] {
                     self.pc += 2;
                 }
@@ -162,7 +162,6 @@ impl Cpu {
                 self.v[x] = byte & nn;
             }
             (0xD, _, _, _) => {
-                let y = ((opcode & 0x00F0) >> 4) as usize;
                 let n = (opcode & 0x000F) as usize;
                 let x_pos = self.v[x] as usize % 64;
                 let y_pos = self.v[y] as usize % 32;
