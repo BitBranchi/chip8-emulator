@@ -6,7 +6,7 @@ A CHIP-8 emulator written in Rust, using SDL2 for rendering.
 
 I built this as a learning project to understand how a computer works at a low level, by writing the fetch-decode-execute loop myself, and to learn Rust through a real project instead of isolated exercises.
 
-It's an early version: it can already run simple ROMs such as the CHIP-8 logo test.
+This is a fun project to work with after all and I think you'd like it too.
 
 ## Status
 
