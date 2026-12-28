@@ -14,11 +14,10 @@ It's an early version: it can already run simple ROMs such as the CHIP-8 logo te
 - [x] Fetch / decode / execute loop
 - [x] 4 KB memory, 16 registers (V0-VF), index register, program counter
 - [x] 64x32 display, drawn with XOR and collision detection (VF)
-- [x] Opcodes: `00E0`, `1NNN`, `6XNN`, `7XNN`, `ANNN`, `DXYN`
+- [x] Standard Chip8 opcodes
 - [x] Delay timer
 - [x] Built-in font
 - [x] Cycle/frame timing
-- [x] Remaining opcodes (subroutines, conditionals, arithmetic, etc.)
 - [x] Sound timer
 - [x] Keyboard input
 
