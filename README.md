@@ -17,12 +17,12 @@ It's an early version: it can already run simple ROMs such as the CHIP-8 logo te
 - [x] Opcodes: `00E0`, `1NNN`, `6XNN`, `7XNN`, `ANNN`, `DXYN`
 - [x] Delay timer
 - [x] Built-in font
+- [x] Cycle/frame timing
 
 **Planned**
 - [ ] Remaining opcodes (subroutines, conditionals, arithmetic, etc.)
 - [ ] Keyboard input
 - [ ] Sound timer
-- [ ] Cycle/frame timing
 
 Unknown opcodes currently cause a panic that prints the opcode, which makes it easy to see what to implement next.
 
