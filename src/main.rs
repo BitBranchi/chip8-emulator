@@ -95,8 +95,12 @@ impl Cpu {
 
     fn load_rom(&mut self, path: &str) -> Result<(), std::io::Error> {
         let bytes = std::fs::read(path)?;
-        self.memory[START..(START + bytes.len())].copy_from_slice(&bytes);
-        Ok(())
+        if self.memory.len() < bytes.len() + START {
+            Err(std::io::Error::other("rom exceeded emulator's memory"))
+        } else {
+            self.memory[START..(START + bytes.len())].copy_from_slice(&bytes);
+            Ok(())
+        }
     }
 
     fn tick_timers(&mut self) {
