@@ -2,6 +2,7 @@ extern crate sdl2;
 use sdl2::audio::{AudioCallback, AudioSpecDesired};
 use sdl2::event::Event;
 use sdl2::keyboard::Keycode;
+use sdl2::keyboard::Scancode;
 use sdl2::pixels::Color;
 use sdl2::rect::Rect;
 use std::thread;
@@ -31,7 +32,6 @@ const FONTSET: [u8; 80] = [
     0xF0, 0x80, 0xF0, 0x80, 0x80, // F
 ];
 
-use sdl2::keyboard::Scancode;
 const KEY_MAP: [Scancode; 16] = [
     Scancode::X,    // 0x0
     Scancode::Num1, // 0x1
@@ -367,7 +367,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Variables
     let mut args = std::env::args();
-    let arg = args.nth(1).unwrap();
+    let arg = args.nth(1).ok_or("usage: chip8 <rom path>")?;
     let mut cpu = Cpu::new();
     cpu.memory[0..FONTSET.len()].copy_from_slice(&FONTSET);
     cpu.load_rom(&arg.to_string())?;
