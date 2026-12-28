@@ -15,12 +15,13 @@ It's an early version: it can already run simple ROMs such as the CHIP-8 logo te
 - [x] 4 KB memory, 16 registers (V0-VF), index register, program counter
 - [x] 64x32 display, drawn with XOR and collision detection (VF)
 - [x] Opcodes: `00E0`, `1NNN`, `6XNN`, `7XNN`, `ANNN`, `DXYN`
+- [x] Delay timer
+- [x] Built-in font
 
 **Planned**
 - [ ] Remaining opcodes (subroutines, conditionals, arithmetic, etc.)
 - [ ] Keyboard input
-- [ ] Delay and sound timers
-- [ ] Built-in font
+- [ ] Sound timer
 - [ ] Cycle/frame timing
 
 Unknown opcodes currently cause a panic that prints the opcode, which makes it easy to see what to implement next.
